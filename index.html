@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>იორი · შეკვეთები</title>
+<meta name="claude:search" content="იორის საფულეებისა და ქამრების შეკვეთების აღრიცხვა. შეკვეთის დამატება, სტატუსის შეცვლა, ძებნა და დარჩენილი თანხის ნახვა ტელეფონსა და კომპიუტერზე.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600&family=Noto+Serif+Georgian:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0ec;--card:#fff;--ink:#1d2421;--mute:#5d6862;--line:#d3d8d2;--leather:#1f4a3a;--brass:#d8b25a;--due:#a33a2a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141917;--card:#1e2522;--ink:#e8ece9;--mute:#9aa7a0;--line:#343f3a;--due:#ff9483;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141917;--card:#1e2522;--ink:#e8ece9;--mute:#9aa7a0;--line:#343f3a;--due:#ff9483;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans Georgian",sans-serif}
+main{max-width:720px;margin:auto;padding:14px}
+header{background:var(--leather);color:#fff;border-radius:14px;padding:6px}
+header div{border:1.5px dashed var(--brass);border-radius:9px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{margin:0;font:700 28px "Noto Serif Georgian",serif;color:var(--brass)}
+button,input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.5}
+.main{background:var(--brass);border-color:var(--brass);color:#1d2421}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.sum{display:flex;gap:18px;flex-wrap:wrap;margin:12px 2px}
+.sum b{font-size:18px}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+.bar input{flex:1;min-width:180px}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.mute{color:var(--mute);font-size:13px}
+.due{color:var(--due);font-weight:600}
+a{color:inherit}
+dialog{width:min(560px,96vw);max-height:92dvh;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:16px}
+label{display:block;margin-top:10px;font-size:13px;color:var(--mute)}
+label>*{display:block;width:100%;margin-top:3px;color:var(--ink)}
+fieldset{border:1px dashed var(--mute);border-radius:10px;margin:12px 0 0;padding:4px 10px 10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>იორი</h1><button class="main" id="add" disabled>+ ახალი შეკვეთა</button></div></header>
+<div class="sum" id="sum"></div>
+<div class="bar"><input id="q" type="search" placeholder="ძებნა: სახელი, ტელეფონი, მოდელი"><select id="f" aria-label="სტატუსი"></select></div>
+<p id="msg" class="mute">იტვირთება…</p>
+<div id="list"></div>
+<p class="row" style="margin-top:20px"><button id="exp">სარეზერვო ასლის შენახვა</button><label style="margin:0">ასლიდან აღდგენა<input id="imp" type="file" accept=".json"></label></p>
+</main>
+
+<dialog id="dlg">
+<form id="form">
+<b id="ttl"></b>
+<label>მომხმარებლის სახელი<input name="name" required></label>
+<label>ტელეფონი<input name="phone" type="tel" required></label>
+<label>მისამართი<input name="address"></label>
+<div id="items"></div>
+<button type="button" id="more" style="margin-top:8px">+ კიდევ ერთი ნივთი</button>
+<div class="two">
+<label>სრული ფასი (₾)<input name="price" type="number" min="0" step="0.01" required></label>
+<label>გადახდილი (₾)<input name="paid" type="number" min="0" step="0.01" value="0"></label>
+</div>
+<p id="left"></p>
+<div class="two">
+<label>სტატუსი<select name="status"></select></label>
+<label>ჩაბარების ვადა<input name="date" type="date"></label>
+</div>
+<label>კომენტარი<textarea name="note" rows="2"></textarea></label>
+<p id="err" class="due" role="alert"></p>
+<div class="row"><button type="button" id="del">წაშლა</button><span><button type="button" id="cancel">გაუქმება</button> <button class="main" id="save">შენახვა</button></span></div>
+</form>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id), F=$('form').elements;
+const ST=['ახალი','მზადდება','გაგზავნილი','ჩაბარებული','გაუქმებული'];
+const P=['S-07','S-7','MIMO','N-3','ქამარი'];
+let col=null, orders=[], editing=null;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const opts=(s,list)=>list.forEach(v=>s.add(new Option(v,v)));
+opts($('f'),['აქტიური','ყველა',...ST]); opts(F.status,ST);
+const money=n=>(Math.round(n*100)/100)+' ₾';
+
+function addItem(it={}){
+  const box=el('fieldset');
+  box.innerHTML='<div class="two"><label>პროდუქტი<select class="p"></select></label><label class="sz">ქამრის ზომა<select class="s"></select></label></div><label>გრავირება<input class="g" placeholder="ტექსტი, თუ სურს"></label><button type="button" class="x" style="margin-top:8px">ნივთის მოშორება</button>';
+  const p=box.querySelector('.p'),s=box.querySelector('.s'),sz=box.querySelector('.sz');
+  opts(p,P); s.add(new Option('აირჩიე',''));
+  for(let i=115;i<=150;i++)s.add(new Option(i,i));
+  p.value=it.p||P[0]; s.value=it.s||''; box.querySelector('.g').value=it.g||'';
+  const sync=()=>{const belt=p.value==='ქამარი';sz.hidden=!belt;s.required=belt};
+  p.onchange=sync; sync();
+  box.querySelector('.x').onclick=()=>{if($('items').children.length>1)box.remove()};
+  $('items').append(box);
+}
+function left(){
+  const d=(+F.price.value||0)-(+F.paid.value||0);
+  $('left').textContent=d<0?'გადახდილი ფასს აღემატება: '+money(-d):'დარჩენილი: '+money(d);
+}
+F.price.oninput=F.paid.oninput=left;
+
+function open(o){
+  editing=o; $('form').reset(); $('items').textContent=''; $('err').textContent='';
+  $('ttl').textContent=o?'შეკვეთის შეცვლა':'ახალი შეკვეთა';
+  if(o)['name','phone','address','price','paid','status','date','note'].forEach(k=>F[k].value=o[k]??'');
+  (o?.items||[{}]).forEach(addItem);
+  $('del').hidden=!o; $('del').textContent='წაშლა'; left(); $('dlg').showModal();
+}
+$('add').onclick=()=>open(null);
+$('more').onclick=()=>addItem();
+$('cancel').onclick=()=>$('dlg').close();
+
+async function write(fn){
+  $('save').disabled=$('del').disabled=true;
+  try{await fn();$('dlg').close()}
+  catch(e){$('err').textContent='ვერ შეინახა. ტელეფონის მეხსიერება შეამოწმე და ცადე თავიდან.'}
+  $('save').disabled=$('del').disabled=false;
+}
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const o={created:editing?.created||Date.now()};
+  ['name','phone','address','status','date','note'].forEach(k=>o[k]=F[k].value.trim());
+  o.price=+F.price.value||0; o.paid=+F.paid.value||0;
+  o.items=[...$('items').children].map(b=>{const p=b.querySelector('.p').value;return{p,s:p==='ქამარი'?b.querySelector('.s').value:'',g:b.querySelector('.g').value.trim()}});
+  const id=editing?.id||String(o.created)+Math.random().toString(36).slice(2,7);
+  write(()=>col.doc(id).set(o));
+};
+$('del').onclick=()=>{
+  if($('del').textContent==='წაშლა'){$('del').textContent='ნამდვილად წაიშალოს?';return}
+  write(()=>col.doc(editing.id).delete());
+};
+
+function render(){
+  const q=$('q').value.trim().toLowerCase(), f=$('f').value;
+  const live=orders.filter(o=>o.status!=='გაუქმებული');
+  $('sum').textContent='';
+  [['ახალი',orders.filter(o=>o.status===ST[0]).length],['მზადდება',orders.filter(o=>o.status===ST[1]).length],['მისაღები თანხა',money(live.reduce((a,o)=>a+Math.max(0,o.price-o.paid),0))]].forEach(([k,v])=>{const s=el('span',k+' ');s.append(el('b',v));$('sum').append(s)});
+  const shown=orders.filter(o=>(f==='ყველა'||(f==='აქტიური'?!ST.slice(3).includes(o.status):o.status===f))&&[o.name,o.phone,o.address,...(o.items||[]).map(i=>i.p+' '+i.g)].join(' ').toLowerCase().includes(q));
+  $('msg').textContent=shown.length?'':orders.length?'ამ ფილტრით შეკვეთა არ მოიძებნა.':'შეკვეთები ჯერ არ არის. დაამატე პირველი ზემოთ.';
+  $('list').textContent='';
+  shown.forEach(o=>{
+    const a=el('article'), top=el('div',null,'row'), st=el('select'), ph=el('a',o.phone), bot=el('div',null,'row'), edit=el('button','შეცვლა');
+    opts(st,ST); st.value=o.status; st.setAttribute('aria-label','სტატუსი');
+    st.onchange=()=>col.doc(o.id).update({status:st.value}).catch(()=>{st.value=o.status;$('msg').textContent='სტატუსი ვერ შეიცვალა.'});
+    top.append(el('b',o.name),st); ph.href='tel:'+o.phone.replace(/[^\d+]/g,'');
+    a.append(top,ph);
+    if(o.address)a.append(el('div',o.address,'mute'));
+    (o.items||[]).forEach(i=>a.append(el('div',i.p+(i.s?', ზომა '+i.s:'')+(i.g?', გრავირება: '+i.g:''))));
+    if(o.date)a.append(el('div','ვადა: '+o.date.split('-').reverse().join('.'),'mute'));
+    if(o.note)a.append(el('div',o.note,'mute'));
+    const d=o.price-o.paid;
+    bot.append(el('span',money(o.price)+', გადახდილი '+money(o.paid)+(d>0?', დარჩა '+money(d):''),d>0?'due':''),edit);
+    edit.onclick=()=>open(o); a.append(bot); $('list').append(a);
+  });
+}
+$('q').oninput=$('f').onchange=render;
+
+const KEY='iori-orders';
+const load=()=>JSON.parse(localStorage.getItem(KEY)||'[]');
+function save(list){localStorage.setItem(KEY,JSON.stringify(list));orders=list.sort((a,b)=>b.created-a.created);render()}
+col={doc:id=>({
+  set:async o=>save([...load().filter(x=>x.id!==id),{...o,id}]),
+  update:async p=>save(load().map(x=>x.id===id?{...x,...p}:x)),
+  delete:async()=>save(load().filter(x=>x.id!==id))
+})};
+$('exp').onclick=()=>{
+  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(load())],{type:'application/json'}));
+  a.download='iori-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+};
+$('imp').onchange=async e=>{
+  try{
+    const data=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(data)||!data.every(o=>o.id&&o.name))throw 0;
+    const map=new Map(load().map(o=>[o.id,o]));data.forEach(o=>map.set(o.id,o));
+    save([...map.values()]);alert('აღდგა');
+  }catch{alert('ფაილი ვერ წაიკითხა')}
+  e.target.value='';
+};
+try{orders=load().sort((a,b)=>b.created-a.created);render();$('add').disabled=false}
+catch{$('msg').textContent='შენახული მონაცემები ვერ წაიკითხა.'}
+navigator.storage?.persist?.();
+navigator.serviceWorker?.register('sw.js');
+</script>
+</body>
+</html>
